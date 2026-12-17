@@ -8,6 +8,7 @@ interface AccountsLink {
   device: { publickey: string, privateJwk: JsonWebKey }
   cert: { seq?: number } & Record<string, unknown>
   enc?: { privateJwk?: JsonWebKey } & Record<string, unknown>
+  acta?: object
 }
 
 declare module '@dotrino/remote-agent/link' {
@@ -17,6 +18,7 @@ declare module '@dotrino/remote-agent/link' {
   export function renewLink (link: AccountsLink, opts?: { dir?: string, force?: boolean }):
     Promise<{ renewed: boolean, seq?: number | null, reason?: string }>
   export function enroll (args: { qr: string, label?: string, dir?: string, ns?: string | null }): Promise<AccountsLink>
+  export function ensureRecord (link: AccountsLink, opts?: { dir?: string }): Promise<{ ok: boolean, seq?: number, reason?: string }>
 }
 
 declare module '@dotrino/remote-agent/agent' {
@@ -36,7 +38,7 @@ declare module '@dotrino/remote-agent/agent' {
 
 declare module '@dotrino/vault/service' {
   export function waitForSecrets (o: {
-    ns: string, proxyUrl?: string, masterPubkey?: string, device?: object, cert?: object, enc?: object,
+    ns: string, proxyUrl?: string, masterPubkey?: string, device?: object, cert?: object, enc?: object, acta?: object,
     product?: string, version?: string, onRetry?: (e: Error, ms: number) => void
   }): Promise<Record<string, string>>
 }

@@ -4,7 +4,7 @@
  * secretos (`vault:secrets:accounts`: PayPal y la llave de AWS acotada). Se empareja con
  * `dotrino-vault pair --service accounts`.
  */
-import { loadLink, clientLink, dataDir, renewLink, enroll } from '@dotrino/remote-agent/link'
+import { loadLink, clientLink, dataDir, renewLink, enroll, ensureRecord } from '@dotrino/remote-agent/link'
 import { waitForSecrets } from '@dotrino/vault/service'
 import { formatDeviceInfo, deviceInfo } from '@dotrino/vault/device-info'
 
@@ -32,7 +32,7 @@ export async function info ({ dir = identityDir(), json = false } = {}) {
 }
 
 /**
- * @typedef {{ device: string, secretsArgs: { ns: string, proxyUrl: string, masterPubkey: string, device: object, cert: object, enc?: object } }} ServiceIdentity
+ * @typedef {{ device: string, secretsArgs: { ns: string, proxyUrl: string, masterPubkey: string, device: object, cert: object, enc?: object, acta?: object } }} ServiceIdentity
  */
 
 /**
@@ -43,11 +43,16 @@ export async function loadServiceIdentity ({ dir = identityDir(), log = console.
   const raw = loadLink(dir)
   if (!raw?.device?.privateJwk) throw Object.assign(new Error(`not enrolled: run \`dotrino-accounts enroll <invite>\` (dir ${dir})`), { code: 'not-enrolled' })
   if (!raw.enc?.privateJwk) throw Object.assign(new Error('this link has no encryption key: enroll again'), { code: 'no-enc' })
+  // EL ACTA, ANTES QUE NADA: sin ella no se sabe a qué bóveda sellar, y desde el corte del
+  // 2026-12-15 lo que va sin sellar se rechaza. Un enlace anterior a remote-agent 0.57.0 no la
+  // tenía: `ensureRecord` la saca de la caché del proxio (o de la bóveda) y la guarda.
+  const rec = await ensureRecord(raw, { dir })
+  if (!rec.ok) throw Object.assign(new Error(`no trusted acta for this device: ${rec.reason}`), { code: 'no-acta' })
   const r = await renewLink(raw, { dir })
   if (r.renewed) log(`[identity] cert renewed · acta #${r.seq}`)
   else if (r.reason && r.reason !== 'not due') log(`[identity] cert not renewed: ${r.reason}`)
   const link = clientLink(raw, { dir })
-  return { device: raw.device.publickey, secretsArgs: { ns: NS, proxyUrl: link.proxy, masterPubkey: raw.iss, device: raw.device, cert: raw.cert, enc: raw.enc } }
+  return { device: raw.device.publickey, secretsArgs: { ns: NS, proxyUrl: link.proxy, masterPubkey: raw.iss, device: raw.device, cert: raw.cert, enc: raw.enc, acta: raw.acta } }
 }
 
 /**
